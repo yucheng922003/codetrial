@@ -39,6 +39,11 @@ jobs:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install
+      # main at 3536ca01 fails Windows clippy; time the tree with the
+      # candidate fixes applied, which is what the job will check.
+      - name: Apply the candidate Windows fixes
+        shell: bash
+        run: base64 -d .github/measure/windows-fixes.patch.b64 | git apply
       - uses: Swatinem/rust-cache@v2
         if: matrix.cache == 'rust-cache'
         with:
