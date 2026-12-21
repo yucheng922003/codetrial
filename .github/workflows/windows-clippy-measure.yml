@@ -1,0 +1,52 @@
+# Fork-only experiment for sysprog21/codetrial#908: time the proposed
+# Windows clippy job with and without Swatinem/rust-cache. Never proposed
+# upstream.
+name: windows-clippy-measure
+
+on:
+  push:
+    branches: [ci-908-measure]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-clippy-measure
+  cancel-in-progress: false
+
+# The same workflow-wide values check.yml sets, so the job-level override is
+# what it would be there.
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  RUSTFLAGS: -Clink-arg=-fuse-ld=mold
+
+jobs:
+  clippy:
+    name: windows clippy (${{ matrix.cache }})
+    strategy:
+      fail-fast: false
+      matrix:
+        cache: [none, rust-cache]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.cache == 'rust-cache'
+        with:
+          key: windows-clippy-measure
+          workspaces: |
+            . -> target
+            desktop -> target/desktop
+      - name: Clippy the root
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Clippy the desktop app
+        run: cargo clippy --locked --workspace --all-targets --manifest-path desktop/Cargo.toml --target-dir target/desktop -- -D warnings
